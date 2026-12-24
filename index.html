@@ -59,7 +59,7 @@ header h1{font:600 18px/1.2 var(--head);flex:1}
 #space{width:100%;height:100%;grid-row:2}.turn{grid-row:3}#dots{grid-row:4}#goIn{grid-row:5}
 .turn{display:flex;align-items:center;gap:8px;width:min(100%,760px)}.turn .ico{width:52px;height:52px;background:#0c163799}.turn .ico svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #names{flex:1;display:grid;pointer-events:none}#names div{grid-area:1/1;text-align:center;will-change:transform}
-#names b{display:block;font:700 clamp(32px,11vw,84px)/1 var(--head);letter-spacing:-.03em;white-space:nowrap}#names span{display:block;margin-top:8px;color:#cdd8f7;font-size:17px}
+#names b{display:block;font:700 clamp(32px,11vw,84px)/1 var(--head);letter-spacing:-.03em;white-space:nowrap}#names span{display:block;margin-top:8px;white-space:pre-line;line-height:1.45;color:#cdd8f7;font-size:17px}
 #dots{display:flex;margin:4px 0 8px}#dots button{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}#dots button::after{content:"";width:22px;height:4px;border-radius:2px;background:#ffffff4d;transition:.25s}#dots [aria-current=true]::after{width:34px;background:#fff}
 #goIn{width:min(100%,380px)}
 #choose>:not(#yard){transition:opacity .3s}#choose.out>:not(#yard){opacity:0}#yard{transition:opacity .2s .24s}#choose.out #yard{opacity:0}
@@ -613,18 +613,20 @@ hot?.ready?hot.ready(start):start(hot?.data);
 </script>
 <script>
 {
-/* ---------- choosing a plant: three model plants on turntables, swiped like cars in a game ---------- */
+/* ---------- choosing a plant: three model plants on turntables, swiped like cars in a game. Kajang: D&G Machinery 3000. Rawang: TTM GLB-3000. LCCT: Lintec CSD3000. Modelled by eye from photos of those plants ---------- */
 const PLANTS=[
-  {id:"kajang",name:"Kajang MP",note:"13 tanks, ready to use",ready:true},
-  {id:"rawang",name:"Rawang",note:"Under development"},
-  {id:"lcct",name:"LCCT",note:"Under development"}];
+  {id:"kajang",name:"Kajang MP",yaw:-.4,note:"D&G DGD3000\nReady to use",ready:true},
+  {id:"rawang",name:"Rawang",yaw:.5,note:"TTM GLB-3000\nUnder development"},
+  {id:"lcct",name:"LCCT",yaw:.2,note:"Lintec CSD-3000\nUnder development"}];
 const $=id=>document.getElementById(id),N=PLANTS.length,still=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const mod=(a,n)=>((a%n)+n)%n,gap=i=>mod(i-pos+N/2,N)-N/2; // signed distance of plant i from the middle
-let pos=0,goal=0,vel=0,spin=0,zoom=0,drag=null,raf=0,last=0,view="",pushed=false,busy=false;
+let pos=0,goal=0,vel=0,zoom=0,drag=null,raf=0,last=0,res=2,slow=0,view="",pushed=false,busy=false;
+
+const turn=PLANTS.map(()=>0);
 
 /* ---- small model kit: triangles only ---- */
 const V={sub:(a,b)=>a.map((x,i)=>x-b[i]),cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit:a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)}};
-const WHITE=[.78,.81,.87],BLUE=[.025,.085,.36],RED=[.74,.03,.05],STEEL=[.42,.47,.56],DARK=[.055,.065,.095],GLASS=[.02,.05,.1],SAND=[.42,.36,.28];
+const WHITE=[.78,.81,.87],BLUE=[.025,.085,.36],RED=[.74,.03,.05],STEEL=[.42,.47,.56],DARK=[.055,.065,.095],GLASS=[.02,.05,.1],SAND=[.42,.36,.28],SILVER=[2.62,2.65,2.7],IRON=[.1,.115,.135],MID=[.27,.3,.34],CREAM=[.74,.74,.7],YEL=[.86,.47,.012],BLACK=[.022,.024,.03];
 function kit(){
   const o=[],tri=(a,b,c,k,n)=>{const f=n||Array(3).fill(V.unit(V.cross(V.sub(b,a),V.sub(c,a))));[a,b,c].forEach((p,i)=>o.push(...p,...f[i],...k))};
   const quad=(a,b,c,d,k,n)=>{tri(a,b,c,k,n&&[n[0],n[1],n[2]]);tri(a,c,d,k,n&&[n[0],n[2],n[3]])};
@@ -635,39 +637,97 @@ function kit(){
   const tube=(p,q,r0,r1,k,n=30,caps=true)=>{const u=V.unit(V.sub(q,p)),s=V.unit(V.cross(u,Math.abs(u[1])>.9?[1,0,0]:[0,1,0])),t=V.cross(u,s),L=Math.hypot(...V.sub(q,p));
     for(let i=0;i<n;i++){const e=[i,i+1].map(j=>{const a=j/n*2*Math.PI,d=s.map((x,m)=>x*Math.cos(a)+t[m]*Math.sin(a));return{a:p.map((x,m)=>x+d[m]*r0),b:q.map((x,m)=>x+d[m]*r1),n:V.unit(d.map((x,m)=>x*L+u[m]*(r0-r1)))}});
       quad(e[1].a,e[0].a,e[0].b,e[1].b,k,[e[1].n,e[0].n,e[0].n,e[1].n]);if(caps){tri(p,e[0].a,e[1].a,k);tri(q,e[1].b,e[0].b,k)}}};
-  const beam=(p,q,w,h,k)=>{const u=V.unit(V.sub(q,p)),s=V.unit(V.cross(u,[0,1,0])).map(x=>x*w/2),t=V.unit(V.cross(s,u)).map(x=>x*h/2),c=(b,i,j)=>b.map((x,m)=>x+s[m]*i+t[m]*j),a=[[-1,-1],[1,-1],[1,1],[-1,1]];
+  const beam=(p,q,w,h,k)=>{const u=V.unit(V.sub(q,p)),s=V.unit(V.cross(u,Math.abs(u[1])>.99?[0,0,-1]:[0,1,0])).map(x=>x*w/2),t=V.unit(V.cross(s,u)).map(x=>x*h/2),c=(b,i,j)=>b.map((x,m)=>x+s[m]*i+t[m]*j),a=[[-1,-1],[-1,1],[1,1],[1,-1]];
     for(let i=0;i<4;i++){const m=a[i],n=a[(i+1)%4];quad(c(p,...m),c(p,...n),c(q,...n),c(q,...m),k)}quad(...a.map(m=>c(q,...m)),k);quad(...a.slice().reverse().map(m=>c(p,...m)),k)};
+  const wedge=(x0,x1,y,h0,h1,z,d,k)=>{const f=z+d/2,b=z-d/2;quad([x0,y,f],[x1,y,f],[x1,y+h1,f],[x0,y+h0,f],k);quad([x1,y,b],[x0,y,b],[x0,y+h0,b],[x1,y+h1,b],k);quad([x1,y,f],[x1,y,b],[x1,y+h1,b],[x1,y+h1,f],k);quad([x0,y,b],[x0,y,f],[x0,y+h0,f],[x0,y+h0,b],k);quad([x0,y+h0,f],[x1,y+h1,f],[x1,y+h1,b],[x0,y+h0,b],k)};
   const legs=(x,z,h,w,d,t,k=STEEL)=>{for(const i of[-1,1])for(const j of[-1,1])box(x+i*w/2,0,z+j*d/2,t,h,t,k)};
   const rail=(x,y,z,w,d)=>{for(const h of[.17,.32]){for(const j of[-1,1]){box(x,y+h,z+j*d/2,w,.025,.025,WHITE);box(x+j*w/2,y+h,z,.025,.025,d,WHITE)}}for(const i of[-1,-.33,.33,1])for(const j of[-1,1]){box(x+i*w/2,y,z+j*d/2,.025,.33,.025,WHITE);box(x+j*w/2,y,z+i*d/2,.025,.33,.025,WHITE)}};
   const truss=(p,q)=>{beam(p,q,.42,.05,DARK);for(const j of[-1,1]){const u=V.unit(V.cross(V.sub(q,p),[0,1,0])).map(x=>x*.23*j),a=p.map((x,i)=>x+u[i]),b=q.map((x,i)=>x+u[i]),dn=a=>[a[0],a[1]-.26,a[2]],m=f=>a.map((x,i)=>x+(b[i]-x)*f);
     beam(a,b,.05,.05,BLUE);beam(dn(a),dn(b),.05,.05,BLUE);const n=Math.round(Math.hypot(...V.sub(q,p))/.36);for(let i=0;i<n;i++)beam(i%2?dn(m(i/n)):m(i/n),i%2?m((i+1)/n):dn(m((i+1)/n)),.03,.03,BLUE)}};
-  const silo=(x,z,r,h,k=WHITE)=>{legs(x,z,1.25,r*1.4,r*1.4,.09);tube([x,.62,z],[x,1.25,z],.1,r,STEEL);tube([x,1.25,z],[x,1.25+h,z],r,r,k);for(const f of[.18,.8])tube([x,1.25+h*f,z],[x,1.31+h*f,z],r+.02,r+.02,RED);tube([x,1.25+h,z],[x,1.45+h,z],r,r*.25,STEEL);box(x,1.42+h,z,.24,.24,.24,DARK);for(let i=0;i<12;i++)box(x,1.3+i*h/12,z+r+.09,.24,.025,.025,STEEL);for(const j of[-1,1])box(x+j*.12,1.2,z+r+.09,.025,h+.1,.025,STEEL)};
-  const tank=(x,z,l,r)=>{const y=r+.3;tube([x-l/2,y,z],[x+l/2,y,z],r,r,WHITE,36);for(const j of[-1,1]){tube([x+j*l/2,y,z],[x+j*(l/2+.1),y,z],r,r*.72,WHITE,36);box(x+j*l*.3,0,z,.16,.42,r*1.5,DARK)}for(const f of[-.3,.3])tube([x+l*f-.03,y,z],[x+l*f+.03,y,z],r+.015,r+.015,RED,36);tube([x,y+r-.05,z],[x,y+r+.12,z],.14,.14,STEEL,16)};
   const wheel=(x,z,s)=>{tube([x-.08*s,.17,z],[x+.08*s,.17,z],.17,.17,DARK,18);tube([x-.09*s,.17,z],[x+.09*s,.17,z],.08,.08,STEEL,12)};
-  const truck=(x,z)=>{box(x,.2,z,.42,.1,1.9,DARK);box(x,.3,z+.72,.68,.6,.46,RED);box(x,.58,z+.955,.6,.24,.02,GLASS);box(x+.345,.58,z+.76,.01,.22,.26,GLASS);box(x-.345,.58,z+.76,.01,.22,.26,GLASS);hop(x,z-.25,.34,.86,.62,1.28,.78,1.4,BLUE);hop(x,z-.25,.86,1,.68,1.28,.3,.8,DARK);for(const j of[-1,1])for(const w of[.68,-.35,-.75])wheel(x+j*.32,z+w,1)};
-  const drum=(a,b,r)=>{tube(a,b,r,r,WHITE,40);const at=f=>a.map((x,i)=>x+(b[i]-x)*f);for(const f of[.2,.74]){tube(at(f),at(f+.05),r+.07,r+.07,STEEL,40);const c=at(f+.025);box(c[0],0,c[2],.2,c[1]-r+.05,r*1.7,BLUE)}tube(at(.46),at(.52),r+.05,r+.05,RED,40);tube(at(1),at(1.09),r*.8,r*.5,DARK);tube(at(-.08),at(0),r*1.08,r*1.08,BLUE)};
-  const bag=(x,z,w)=>{legs(x,z,1.45,w-.2,1,.1);for(const j of[-1,1])hop(x+j*w/4,z,.7,1.45,.16,.16,w/2-.04,1.2,STEEL);box(x,1.45,z,w,1.5,1.25,WHITE);box(x,2.95,z,w+.1,.1,1.35,BLUE);for(let i=0;i<w/.3-1;i++)box(x-w/2+.28+i*.3,1.55,z+.64,.05,1.3,.05,STEEL);rail(x,3.05,z,w,1.25)};
-  const stack=(x,z,h)=>{box(x,0,z,.8,.25,.8,STEEL);tube([x,.25,z],[x,h,z],.3,.24,WHITE);for(const f of[.78,.9])tube([x,h*f,z],[x,h*f+.26,z],.265,.262,RED);tube([x,h,z],[x,h+.03,z],.27,.27,DARK)};
-  const bins=(x,z,n)=>{for(let i=0;i<n;i++){const c=x+i*.82;hop(c,z,.72,1.35,.3,.3,.76,.95,BLUE);box(c,1.35,z,.78,.16,.98,WHITE);hop(c,z,1.46,1.72,.68,.86,.12,.2,SAND);for(const j of[-1,1])box(c-.38,0,z+j*.42,.06,1.35,.06,STEEL)}for(const j of[-1,1])box(x+(n-.54)*.82,0,z+j*.42,.06,1.35,.06,STEEL);box(x+(n-1)*.41,.5,z,n*.82+.2,.08,.36,DARK);box(x+(n-1)*.41,.42,z,n*.82+.2,.08,.42,BLUE)};
-  const cabin=(x,z)=>{box(x,0,z,1.5,.14,.95,STEEL);box(x,.14,z,1.4,.78,.85,WHITE);box(x,.46,z+.43,1.2,.3,.02,GLASS);box(x+.705,.46,z,.02,.3,.6,GLASS);box(x,.92,z,1.55,.07,1,BLUE)};
-  const tower=(x,z,s)=>{legs(x,z,1.5,1.6,1.6,.15,BLUE);for(const j of[-1,1]){beam([x-.8,.2,z+j*.8*-1],[x+.8,1.45,z+j*.8*-1],.05,.05,j>0?BLUE:BLUE)}hop(x,z,1.12,1.5,.5,.5,1.1,1.1,STEEL);box(x,1.5,z,2.3,.09,2.3,DARK);rail(x,1.59,z,2.26,2.26);box(x,1.59,z,1.7,.85*s,1.7,WHITE);box(x,1.72,z+.86,1.1,.42,.02,GLASS);
-    let y=1.59+.85*s;box(x,y,z,2.2,.08,2.2,DARK);rail(x,y+.08,z,2.16,2.16);y+=.08;box(x,y,z,1.62,1.25*s,1.62,BLUE);for(const i of[-.5,0,.5])box(x+i,y,z+.83,.06,1.25*s,.05,WHITE);y+=1.25*s;box(x,y,z,2.1,.08,2.1,DARK);rail(x,y+.08,z,2.06,2.06);y+=.08;box(x,y,z,1.7,.85*s,1.6,WHITE);box(x,y+.3*s,z+.81,1.7,.16,.02,RED);box(x,y+.85*s,z,1.85,.1,1.75,BLUE);box(x-.3,y+.95*s,z,.5,.3,.5,STEEL);return y+.85*s};
-  return{o,box,tube,beam,hop,legs,rail,truss,silo,tank,truck,drum,bag,stack,bins,cabin,tower}}
+  // cladding: a block with upright ribs, like sheet steel or a sea container
+  const clad=(x,y,z,w,h,d,k,g=.13)=>{box(x,y,z,w,h,d,k);for(const j of[-1,1]){for(let n=Math.floor(w/g),i=0;i<n;i++)box(x-w/2+(i+.5)*w/n,y+.04,z+j*d/2,g*.45,h-.08,.035,k);for(let n=Math.floor(d/g),i=0;i<n;i++)box(x+j*w/2,y+.04,z-d/2+(i+.5)*d/n,.035,h-.08,g*.45,k)}};
+  const crate=(x,y,z,w,h,d,k,trim=k)=>{clad(x,y+.03,z,w-.06,h-.06,d-.06,k,.115);for(const j of[0,h-.06])box(x,y+j,z,w,.06,d,trim);for(const i of[-1,1])for(const j of[-1,1])box(x+i*(w/2-.03),y,z+j*(d/2-.03),.07,h,.07,trim)};
+  // name boards: letters made of strokes on a 4 by 6 grid
+  const ABC={D:[[0,0,0,6],[0,6,2.6,6],[2.6,6,4,4.6],[4,4.6,4,1.4],[4,1.4,2.6,0],[2.6,0,0,0]],G:[[4,5,3,6],[3,6,1,6],[1,6,0,5],[0,5,0,1],[0,1,1,0],[1,0,4,0],[4,0,4,2.8],[4,2.8,2.2,2.8]],T:[[0,6,4,6],[2,6,2,0]],M:[[0,0,0,6],[0,6,2,2.6],[2,2.6,4,6],[4,6,4,0]],L:[[0,6,0,0],[0,0,3.6,0]],I:[[.3,0,.3,6]],N:[[0,0,0,6],[0,6,4,0],[4,0,4,6]],E:[[4,6,0,6],[0,6,0,0],[0,0,4,0],[0,3,3.2,3]],C:[[4,6,1,6],[1,6,0,5],[0,5,0,1],[0,1,1,0],[1,0,4,0]]};
+  const sign=(x,y,z,w,h,t,board,ink,face=1)=>{box(x,y,z,w,h,.04,board);const u=h*.62/6,adv=c=>c==="I"?2.2:5.6,L=[...t].reduce((a,c)=>a+adv(c),0)-1.6;let c0=-L/2;for(const c of t){for(const[a,b,e,f]of ABC[c])beam([x+face*(c0+a)*u,y+h*.19+b*u,z+face*.035],[x+face*(c0+e)*u,y+h*.19+f*u,z+face*.035],.03,u*1.05,ink);c0+=adv(c)}};
+  const deck=(x,y,z,w,d,k=STEEL)=>{box(x,y-.05,z,w,.05,d,k);rail(x,y,z,w-.04,d-.04)};
+  const stairs=(x,z,d,ys)=>{ys.slice(1).forEach((y,i)=>{const s=i%2?1:-1,a=[x,ys[i],z-s*d/2],b=[x,y,z+s*d/2];beam(a,b,.24,.05,STEEL);for(const j of[-.12,.12])beam([a[0]+j,a[1]+.28,a[2]],[b[0]+j,b[1]+.28,b[2]],.025,.025,WHITE);box(x,y-.04,z+s*(d/2+.1),.3,.04,.24,STEEL)})};
+  const pipe=(...q)=>{const k=q.pop(),r=q.pop();for(let i=1;i<q.length;i++){tube(q[i-1],q[i],r,r,k,20);if(i<q.length-1)for(let n=0;n<6;n++){const a=[-Math.PI/2+n*Math.PI/6,-Math.PI/2+(n+1)*Math.PI/6];tube([q[i][0],q[i][1]+Math.sin(a[0])*r,q[i][2]],[q[i][0],q[i][1]+Math.sin(a[1])*r,q[i][2]],Math.cos(a[0])*r,Math.cos(a[1])*r,k,20,false)}}};
+  const feed=(x,z,n,k,s=.7)=>{for(let i=0;i<n;i++){const c=x+i*s;hop(c,z,.62,1.2,.26,.3,s-.05,.86,k);hop(c,z,1.2,1.42,s-.05,.86,s,1,k);hop(c,z,1.4,1.62,s*.78,.8,.1,.16,SAND);for(const j of[-1,1])box(c-s/2,0,z+j*.38,.05,1.2,.05,k)}const m=x+(n-1)*s/2;for(const j of[-1,1])box(x+(n-.5)*s,0,z+j*.38,.05,1.2,.05,k);box(m,.42,z,n*s+.1,.08,.36,DARK);box(m,.34,z,n*s+.1,.08,.42,k)};
+  const drumOf=(a,b,r,k,burn)=>{tube(a,b,r,r,k,44);const at=f=>a.map((x,i)=>x+(b[i]-x)*f);for(const f of[.18,.76]){tube(at(f),at(f+.05),r+.06,r+.06,STEEL,44);const c=at(f+.025),along=Math.abs(b[0]-a[0])>Math.abs(b[2]-a[2]);box(c[0],0,c[2],along?.2:r*1.7,c[1]-r+.05,along?r*1.7:.2,IRON)}tube(at(1),at(1.07),r*.9,r*.55,IRON);tube(at(1.07),at(1.2),r*.5,r*.42,burn);tube(at(-.09),at(0),r*1.1,r*1.1,IRON)};
+  const vessel=(x,z,l,r,k,along="x")=>{const y=r+.24,e=t=>along==="x"?[x+t,y,z]:[x,y,z+t];tube(e(-l/2),e(l/2),r,r,k,36);for(const j of[-1,1]){tube(e(j*l/2),e(j*(l/2+.07)),r,r*.8,k,36);const c=e(j*l*.32);box(c[0],0,c[2],along==="x"?.12:r*1.5,.36,along==="x"?r*1.5:.12,IRON)}for(const f of[-.25,.25])tube(e(f*l-.02),e(f*l+.02),r+.012,r+.012,STEEL,36);const t=e(0);tube([t[0],y+r-.04,t[2]],[t[0],y+r+.1,t[2]],.1,.1,STEEL,16)};
+  const wagon=(x,z,k)=>{box(x,.2,z,.42,.1,1.9,DARK);box(x,.3,z+.72,.62,.56,.42,WHITE);box(x,.55,z+.935,.54,.22,.02,GLASS);for(const j of[-1,1])box(x+j*.315,.55,z+.74,.01,.2,.24,GLASS);hop(x,z-.25,.34,.8,.58,1.26,.72,1.36,k);for(const j of[-1,1])for(const w of[.68,-.35,-.75])wheel(x+j*.3,z+w,1)};
+  // the skip track that lifts the mix over a side storage bin
+  const skip=(a,b,c,z,k)=>{for(const j of[-1,1])for(const[p,q]of[[a,b],[b,c]]){const u=V.unit([q[0]-p[0],q[1]-p[1],0]),up=[-u[1]*.34*Math.sign(u[0]||1),Math.abs(u[0])*.34],P=(f,l)=>[p[0]+(q[0]-p[0])*f+up[0]*l,p[1]+(q[1]-p[1])*f+up[1]*l,z+j*.36];beam(P(0,0),P(1,0),.07,.09,k);beam(P(0,1),P(1,1),.045,.045,k);const n=Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/.36);for(let i=0;i<n;i++)beam(P(i/n,i%2),P((i+1)/n,(i+1)%2),.03,.03,k)}
+    for(const[p,q]of[[a,b],[b,c]])for(let i=0;i<=6;i++){const m=[p[0]+(q[0]-p[0])*i/6,p[1]+(q[1]-p[1])*i/6];box(m[0],m[1]-.03,z,.05,.05,.72,k)}
+    const f=.42,m=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f+.06];hop(m[0],z,m[1],m[1]+.42,.34,.5,.56,.6,IRON)};
+  return{o,box,tube,beam,hop,legs,rail,truss,clad,crate,sign,deck,stairs,pipe,feed,drumOf,vessel,wagon,skip,wedge}}
 function model(id){
-  const m=kit(),lift=(x,z,h)=>{m.box(x,0,z,.5,h,.62,WHITE);m.box(x,h,z,.62,.42,.74,BLUE);for(let y=.6;y<h;y+=.75)m.box(x,y,z,.53,.04,.65,STEEL)};
-  if(id==="kajang"){
-    const h=m.tower(.3,-.7,1);lift(1.75,-.7,h+.1);m.beam([1.6,h+.2,-.7],[.7,h-.05,-.7],.4,.3,STEEL);
-    m.drum([2.15,.95,-.7],[4.45,1.3,-.7],.56);m.tube([2.3,1.5,-.9],[2.3,2.7,-2.3],.17,.17,STEEL);m.tube([2.3,2.7,-2.3],[-1.2,2.7,-2.75],.17,.17,STEEL);m.bag(-1.9,-2.75,2.3);m.tube([-3,2.2,-2.75],[-3.75,1.6,-2.4],.2,.2,STEEL);m.stack(-3.75,-2.4,5.9);
-    m.silo(-1.35,-.75,.5,2.5);m.silo(-2.6,-.75,.5,2.5);for(const z of[.75,1.85,2.95])m.tank(-2.65,z,2.7,.43);
-    m.bins(1.5,2.1,4);m.truss([4.5,.5,2.1],[4.75,1.9,-.35]);m.truck(.3,.05);m.cabin(1.3,3.9)}
-  if(id==="rawang"){
-    const h=m.tower(-.6,-.5,1.12);lift(-2.05,-.5,h+.1);m.beam([-1.9,h+.2,-.5],[-1,h-.05,-.5],.4,.3,STEEL);
-    m.drum([-2.45,.95,-.5],[-4.5,1.28,-.5],.54);m.bag(.6,-3,2.7);m.stack(2.9,-2.8,5.2);m.tube([1.9,2.2,-3],[2.9,1.6,-2.8],.2,.2,STEEL);m.tube([-2.6,1.4,-.8],[-.7,2.6,-3],.17,.17,STEEL);
-    m.silo(1.5,-.7,.62,2.9);m.tank(2.9,1,2.9,.55);m.tank(2.9,2.45,2.9,.55);m.bins(-3.9,2,3);m.truss([-4.5,.5,1.9],[-4.7,1.85,-.2]);m.truck(-.6,.35);m.cabin(-.2,3.8)}
-  if(id==="lcct"){
-    for(const x of[-.9,1.1]){m.legs(x,-.6,2,1.35,1.35,.14,BLUE);m.hop(x,-.6,1.5,2.3,.45,.45,1.35,1.35,STEEL);m.tube([x,2.3,-.6],[x,4.7,-.6],.82,.82,WHITE,40);for(const y of[2.6,4.3])m.tube([x,y,-.6],[x,y+.08,-.6],.85,.85,RED,40);m.tube([x,4.7,-.6],[x,5,-.6],.82,.3,BLUE,40)}
-    m.box(.1,5,-.6,3,.1,.8,DARK);m.rail(.1,5.1,-.6,3,.8);m.truss([4.4,.6,-1.2],[1.5,5.35,-.7]);m.drum([4.3,.95,1],[1.9,1.3,1.35],.56);
-    m.bag(-1.4,-3,2.5);m.stack(-3.6,-2.2,5);m.tube([-2.6,2.2,-3],[-3.6,1.6,-2.2],.2,.2,STEEL);m.tank(-3,.6,2.6,.5);m.tank(-3,1.95,2.6,.5);m.bins(1.3,3.2,3);m.truck(-.9,.2);m.cabin(-1.6,3.7)}
+  const m=kit();
+  const ladder=(x,z,y0,y1)=>{for(const j of[-1,1])m.box(x+j*.1,y0,z,.025,y1-y0,.025,WHITE);for(let y=y0+.1;y<y1;y+=.16)m.box(x,y,z,.2,.02,.02,WHITE)};
+  if(id==="kajang"){ // D&G Machinery, 3000 kg batch: screen on top, tall filler silo beside it, skip track to a side storage bin
+    const X=-.1,Z=-.5,w=1.75,d=1.55;m.legs(X,Z,5,w-.1,d-.1,.12,IRON);m.legs(X,Z,1.3,w*.45,d-.1,.09,IRON);
+    m.deck(X,1.35,Z,w+.65,d+.6,IRON);m.box(X,1.35,Z,1.2,.5,1.05,MID);for(const j of[-1,1])m.tube([X+j*.3,1.6,Z+.52],[X+j*.3,1.6,Z+.76],.14,.14,RED,20);m.hop(X,Z,.95,1.35,.4,.4,.8,.8,IRON);
+    m.deck(X,2.1,Z,w+.65,d+.6,IRON);for(const i of[-.45,0,.45])m.hop(X+i,Z,2.15,2.7,.16,.2,.4,.9,MID);
+    m.deck(X,2.85,Z,w+.65,d+.6,IRON);m.clad(X,2.85,Z,w,.85,d,CREAM,.3);for(let i=0;i<5;i++)m.tube([X-.6+i*.3,3.5,Z+d/2],[X-.6+i*.3,3.5,Z+d/2+.05],.055,.055,DARK,12);
+    m.deck(X,3.75,Z,w+.65,d+.6,IRON);m.clad(X,3.75,Z,w,.75,d,MID,.12);m.sign(X,3.85,Z+d/2+.05,1.62,.5,"DG",CREAM,DARK);m.hop(X+.6,Z+d/2+.085,3.9,4.1,.12,.02,.12,.02,RED,X+.46);m.hop(X+.46,Z+d/2+.085,4.1,4.3,.12,.02,.12,.02,RED,X+.6);m.sign(X,3.85,Z-d/2-.05,1.62,.5,"DG",CREAM,DARK,-1);
+    m.deck(X,4.55,Z,w+.65,d+.6,IRON);m.hop(X,Z,4.55,5,w-.1,d-.2,w-.55,d-.3,MID,X-.2);m.tube([X-.3,4.95,Z],[X-.3,5.25,Z],.14,.14,STEEL,18);
+    m.stairs(X+w/2+.5,Z,d*.72,[.05,.7,1.35,2.1,2.85,3.75,4.55]);
+    // hot elevator
+    m.clad(-1.72,0,-1.05,.5,5.65,.62,MID,.2);m.box(-1.72,5.6,-1.05,.66,.5,.78,IRON);m.deck(-1.72,5.35,-1.05,1.05,1.2,IRON);m.beam([-1.5,5.7,-1.05],[-.55,4.95,-.75],.36,.3,MID);
+    // filler silo
+    m.tube([-1.7,.02,.1],[-1.7,5.35,.1],.47,.47,MID,44);m.tube([-1.7,3.45,.1],[-1.7,4.15,.1],.476,.476,RED,44);m.tube([-1.7,3.34,.1],[-1.7,3.45,.1],.48,.48,CREAM,44);m.tube([-1.7,4.15,.1],[-1.7,4.26,.1],.48,.48,CREAM,44);for(const y of[.9,1.8,2.7,4.8])m.tube([-1.7,y,.1],[-1.7,y+.04,.1],.49,.49,IRON,44);m.tube([-1.7,5.35,.1],[-1.7,5.5,.1],.47,.2,MID,44);m.tube([-1.7,5.5,.1],[-1.7,5.75,.1],.15,.15,STEEL,18);m.rail(-1.7,5.35,.1,.86,.86);ladder(-1.7,.62,.1,5.5);
+    // storage bin and skip track
+    const B=3.3;m.legs(B,Z,1.35,1.5,1.25,.13,IRON);for(const j of[-1,1])m.beam([B-.75,.1,Z+j*.62],[B+.75,1.3,Z+j*.62],.05,.05,IRON);m.hop(B,Z,.95,1.35,.5,.5,1.5,1.2,MID);
+    for(let i=0;i<3;i++){m.clad(B,1.4+i*.55,Z,1.6,.5,1.35,CREAM,.4);m.box(B,1.9+i*.55,Z,1.68,.06,1.43,IRON)}
+    m.wedge(B-.8,B+.8,3.05,.08,1,Z,1.35,CREAM);
+    m.skip([1.15,.35],[2.35,3.2],[4.35,4.35],Z,IRON);m.box(4.3,1.35,Z,.09,3,.09,IRON);ladder(B+.95,Z,.1,4.2);m.wagon(B,Z+.1,MID);
+    // drying drum, bag filter, chimney
+    m.drumOf([-4.35,.98,-1.35],[-2.2,.8,-1.35],.48,SILVER,RED);const F=-3.05,G=.45;m.legs(F,G,1.05,1.9,.9,.09,IRON);for(const j of[-.55,.55])m.hop(F+j,G,.45,1.05,.14,.14,1,1,MID);m.clad(F,1.05,G,2.2,1.15,1.15,CREAM,.16);m.box(F,2.2,G,2.3,.08,1.25,IRON);m.rail(F,2.28,G,2.2,1.15);m.sign(F,1.42,G+.6,1.1,.42,"DG",CREAM,RED);
+    m.pipe([-4.4,1.3,-1.35],[-4.4,2.5,-1.35],[-3.9,2.5,.1],.16,MID);m.pipe([-2.3,1.7,1],[-2.3,1.7,1.85],.17,MID);m.box(-2.3,0,1.85,.62,.22,.62,STEEL);m.tube([-2.3,.2,1.85],[-2.3,4.5,1.85],.2,.18,SILVER,30);m.tube([-2.3,4.5,1.85],[-2.3,4.54,1.85],.2,.2,DARK,30);for(const y of[1.4,2.9])m.tube([-2.3,y,1.85],[-2.3,y+.05,1.85],.215,.215,STEEL,30);
+    m.feed(-2.7,-3.35,5,MID);m.truss([-2.95,.5,-3.35],[-4.35,1.5,-1.75]);
+    for(const z of[1.45,2.35,3.25])m.vessel(2.35,z,2.3,.36,SILVER);
+    m.box(-.1,0,3.35,1.5,.4,.9,IRON);m.clad(-.1,.4,3.35,1.5,.75,.9,CREAM,.2);m.box(-.1,.68,3.82,1.2,.32,.03,GLASS);m.box(.67,.68,3.35,.03,.32,.6,GLASS);m.box(-.1,1.15,3.35,1.6,.07,1,RED)}
+  if(id==="rawang"){ // TTM GLB-3000: finished-mix storage under the mixer, so the tower is very tall; filter stands over the drum
+    const X=1.75,Z=-.5,w=1.8,d=1.6,PANEL=[.7,.73,.77];m.legs(X,Z,5.35,w,d,.13,IRON);
+    for(const[y,h]of[[.98,.62],[1.64,.62]]){m.clad(X,y,Z,w-.08,h,d-.08,PANEL,.14);m.box(X,y+h,Z,w+.06,.05,d+.06,IRON)}m.hop(X,Z,.66,.98,.45,.45,1.3,1.2,IRON);
+    const D=[2.33,2.95,3.5,4.3,5.05];for(const y of D)m.deck(X,y,Z,w+.72,d+.7,IRON);
+    m.box(X,2.33,Z,1.15,.36,1,MID);for(const i of[-.42,.42])m.tube([X+i,2.55,Z+.5],[X+i,2.55,Z+.84],.13,.13,RED,20);m.box(X,2.35,Z-.6,.4,.3,.3,RED);
+    for(const i of[-.45,0,.45])m.hop(X+i,Z,2.97,3.44,.16,.2,.42,1,MID);m.clad(X,3.5,Z,w-.06,.68,d-.06,PANEL,.14);
+    m.clad(X,4.3,Z,w-.06,.7,d-.06,IRON,.14);for(const f of[1,-1])m.sign(X,4.46,Z+f*(d/2+.36),1.9,.44,"TTM",WHITE,DARK,f);
+    m.hop(X,Z,5.05,5.45,w-.1,d-.2,w-.7,d-.3,IRON,X+.15);m.box(X+.45,5.2,Z-.4,.06,.85,.06,IRON);m.box(X+.85,6,Z-.4,1.25,.07,.07,IRON);m.box(X+1.3,5.7,Z-.4,.08,.3,.08,RED);
+    m.stairs(X+w/2+.56,Z,d*.75,[.05,.75,1.5,2.33,2.95,3.5,4.3,5.05]);m.wagon(X,Z+.35,MID);
+    m.clad(.32,0,Z-.1,.55,5.75,.66,IRON,.18);m.box(.32,5.7,Z-.1,.72,.42,.82,IRON);m.deck(.32,5.5,Z-.1,1.05,1.2,IRON);m.beam([.5,5.75,Z-.1],[1.25,5.3,Z-.1],.38,.32,IRON);for(let y=.7;y<5.4;y+=.78)m.box(.32,y,Z-.1,.62,.05,.74,MID);
+    // drum with the bag filter above it
+    const F=-1,G=-1;m.drumOf([F,1,-2.55],[F,.86,.35],.48,SILVER,RED);m.legs(F,G,1.72,1.35,2.5,.12,IRON);for(const j of[-1,1])m.beam([F+j*.68,.15,G-1.2],[F+j*.68,1.65,G+1.2],.05,.05,IRON);
+    m.deck(F,1.75,G,1.85,3,IRON);m.clad(F,1.75,G,1.35,1.25,2.45,MID,.15);m.box(F,3,G,1.45,.08,2.55,IRON);m.rail(F,3.08,G,1.4,2.5);m.box(F,3.05,G+.6,.7,.4,.8,IRON);m.tube([F,3.05,G-.55],[F,6.15,G-.55],.21,.19,SILVER,32);for(const y of[3.9,4.9,5.7])m.tube([F,y,G-.55],[F,y+.05,G-.55],.215,.215,STEEL,32);m.beam([F+.6,2.5,G+.5],[.9,1.9,Z+.2],.16,.16,WHITE);
+    // filler silos
+    for(const[x,h]of[[.75,4.5],[1.85,3.9]]){const z=-2.55;m.legs(x,z,1.35,.62,.62,.08,STEEL);m.tube([x,.7,z],[x,1.35,z],.08,.44,PANEL,40);m.tube([x,1.35,z],[x,h,z],.44,.44,PANEL,40);for(const y of[2.1,2.9,3.6])m.tube([x,y,z],[x,y+.03,z],.45,.45,STEEL,40);m.tube([x,h,z],[x,h+.12,z],.44,.2,PANEL,40);m.rail(x,h,z,.8,.8);m.box(x,h+.1,z,.2,.25,.2,IRON);ladder(x,z-.5,1.2,h+.2)}
+    for(let i=0;i<4;i++)m.vessel(-4.3+i*.78,1.15,2,.33,SILVER,"z");
+    m.feed(-4,-2.35,4,IRON,.66);m.truss([-1.95,.5,-2.95],[-1.05,1.45,-2.95]);m.box(-2.95,.42,-2.95,2.2,.08,.32,DARK);
+    m.legs(2.1,2.35,.75,1.5,.85,.09,IRON);m.clad(2.1,.75,2.35,1.7,.8,1,PANEL,.2);m.box(2.1,1.02,2.86,1.3,.36,.03,GLASS);m.box(1.24,1.02,2.35,.03,.36,.6,GLASS);m.box(2.1,1.55,2.35,1.82,.07,1.12,IRON);m.stairs(3.15,2.35,.8,[.05,.75]);
+    m.box(-.6,0,2.95,1.1,.75,.62,IRON);m.box(-.6,.75,2.95,1.18,.06,.7,RED)}
+  if(id==="lcct"){ // Lintec CSD3000: stacked sea containers with the screening drum lying across the top
+    const X=.35,Z=-.75,W=3.1,H=.78;for(let l=0;l<4;l++)for(const j of[-1,1])m.crate(X,l*H,Z+j*.44,W,H,.86,YEL);
+    m.box(X-.55,.05,Z+.89,1.15,.62,.02,BLACK);m.box(X+.35,2.5,Z+.9,1.05,.3,.04,GLASS);m.box(X+.35,2.42,Z+.98,1.15,.05,.22,IRON);
+    const T=H*4;m.deck(X+.1,T+.05,Z,W+.35,2.05,IRON);
+    m.tube([X-1.35,T+.55,Z+.1],[X+1.4,T+.55,Z+.1],.4,.4,BLACK,40);for(const x of[-1,-.1,.8])m.tube([X+x,T+.55,Z+.1],[X+x+.07,T+.55,Z+.1],.45,.45,IRON,40);
+    for(const j of[-1,1]){m.box(X,T+.1,Z+.1+j*.48,2.8,.14,.08,IRON);m.box(X,T+.92,Z+.1+j*.48,2.8,.07,.07,IRON);for(let i=0;i<7;i++){m.box(X-1.37+i*.455,T+.1,Z+.1+j*.48,.06,.85,.06,IRON);if(i<6)m.beam([X-1.37+i*.455,T+.2,Z+.1+j*.48],[X-.915+i*.455,T+.92,Z+.1+j*.48],.03,.03,IRON)}}
+    m.clad(X-.1,T+.96,Z+.1,2.5,.07,.9,BLACK,.2);m.box(X+1.62,T+.12,Z+.1,.5,1.12,1.15,BLACK);m.hop(X+1.62,Z+.1,T+1.24,T+1.4,.5,1.15,.36,.8,BLACK);m.box(X-1.5,T+.12,Z+.1,.28,.98,1.05,BLACK);m.tube([X-1.64,T+.55,Z+.1],[X-1.95,T+.55,Z+.1],.22,.17,[.03,.12,.45],24);
+    // ribbed filler tower and chimney at the back
+    const Q=-2.35;m.legs(X+.6,Q,1.35,.95,.95,.1,YEL);m.hop(X+.6,Q,.75,1.35,.2,.2,1,1,YEL);m.box(X+.6,1.35,Q,1,3.5,1,YEL);for(let i=0;i<9;i++)m.box(X+.6,1.35+i*.42,Q,1.09,.07,1.09,YEL);m.box(X+.6,4.82,Q,1.1,.06,1.1,YEL);m.rail(X+.6,4.88,Q,1,1);ladder(X+1.18,Q,.1,5);
+    m.box(X-.65,0,Q+.1,.8,2.9,.75,YEL);m.tube([X-.65,2.9,Q+.1],[X-.65,5.75,Q+.1],.2,.19,IRON,30);for(const y of[3.7,4.7])m.tube([X-.65,y,Q+.1],[X-.65,y+.05,Q+.1],.215,.215,STEEL,30);
+    // storage bin and covered skip track
+    const B=-3.15;m.legs(B,Z,1.3,1.45,1.2,.14,YEL);for(const j of[-1,1]){m.beam([B-.7,1.25,Z+j*.6],[B-.1,.7,Z+j*.6],.06,.06,YEL);m.beam([B+.7,1.25,Z+j*.6],[B+.1,.7,Z+j*.6],.06,.06,YEL)}m.hop(B,Z,.95,1.3,.5,.5,1.4,1.2,IRON);
+    for(let l=0;l<2;l++)m.crate(B,1.3+l*.82,Z,1.6,.82,1.35,YEL);m.wedge(B-.8,B+.8,2.94,.88,.08,Z,1.33,YEL);m.sign(B,2.2,Z+.73,1.25,.4,"LINTEC",WHITE,[.02,.2,.09]);m.sign(B,2.2,Z-.73,1.25,.4,"LINTEC",WHITE,[.02,.2,.09],-1);
+    m.skip([-1.35,.6],[-2.3,3],[-4.25,4.15],Z,BLACK);for(const j of[-1,1])m.beam([-2.45,3.42,Z+j*.43],[-4.35,4.52,Z+j*.43],.04,.42,YEL);m.wagon(B,Z+.1,[.35,.2,.08]);
+    // cold feeders in containers, gathering belt, long feed conveyor
+    for(const x of[-2,.85]){m.crate(x,0,2.45,2.7,.78,.95,YEL);m.hop(x,2.45,.78,1.16,2.6,.85,2.75,1.3,YEL);m.box(x,1.14,2.45,2.62,.03,1.18,DARK);for(let i=0;i<3;i++){m.hop(x-.88+i*.88,2.45,1.15,1.42,.8,1.05,.12,.2,SAND);m.box(x-.44+i*.88,1.14,2.45,.05,.2,1.2,YEL)}}
+    m.beam([2.1,.4,2.45],[4,.62,2.35],.4,.09,DARK);for(const j of[-1,1])m.beam([2.1,.42,2.45+j*.23],[4,.64,2.35+j*.23],.05,.16,YEL);m.box(4.05,0,2.3,.6,.55,.6,YEL);
+    {const a=[4.15,.55,2.15],b=[2.3,T+.85,Z+.25];m.beam(a,b,.36,.06,DARK);const u=V.unit(V.cross(V.sub(b,a),[0,1,0])).map(x=>x*.23);for(const j of[-1,1])m.beam(a.map((x,i)=>x+u[i]*j),b.map((x,i)=>x+u[i]*j),.05,.26,YEL);m.legs(3.28,.93,1.85,.3,.14,.07,YEL)}
+    m.crate(-.95,0,.65,1.5,.7,.75,YEL);m.box(-.95,.26,1.04,1.1,.28,.03,WHITE);m.box(-.95,.29,1.055,.98,.22,.03,GLASS);
+    for(const z of[-2.6,-1.75])m.vessel(3.3,z,1.9,.36,SILVER)}
   return new Float32Array(m.o)}
 
 /* ---- drawing ---- */
@@ -687,10 +747,10 @@ void main(){vec3 n=normalize(Nn),v=normalize(vec3(eye.x,eye.y*mir,eye.z)-W),haze
   vec3 k=vec3(.012,.022,.07)*(.35+.65*s)+sky(r)*f*.5;k+=vec3(.05,.1,.32)*smoothstep(1.,.0,d)*(.3+.7*s);
   float w=fwidth(d);k+=vec3(.05,.09,.22)*smoothstep(w*1.5,0.,abs(d-.93));float e=smoothstep(.966,.972,d);k=mix(k,mix(vec3(1.5,.06,.09),vec3(.25,.4,.95),lock),e);
   k=mix(k,haze,far);k=k/(1.+k*.35);float a=mix(.84,1.,max(e,1.-smoothstep(.0,.0,1.-d)));o=vec4(pow(k,vec3(1./2.2))*a,a);return;}
- vec3 c=mix(C,vec3(.2,.27,.46)*(.35+dot(C,vec3(.3,.6,.1))),lock);
+ float me=step(1.5,C.r);vec3 c=C-2.*me;
  float s=dot(n,sun)>0.?lit():0.,ao=mix(.45,1.,smoothstep(-.1,1.5,W.y)),nv=max(dot(n,v),0.),f=.022+.5*pow(1.-nv,5.);
  vec3 k=c*(vec3(2.05,1.95,1.8)*max(dot(n,sun),0.)*s+mix(vec3(.07,.09,.17),vec3(.25,.31,.52),n.y*.5+.5)*ao+vec3(.25,.4,.95)*pow(max(dot(n,normalize(vec3(.8,.25,-.55))),0.),1.5)*.9);
- k+=sky(reflect(-v,n))*f*ao;vec3 h=normalize(sun+v);k+=vec3(1.)*pow(max(dot(n,h),0.),70.)*.55*s;
+ k=mix(k,k*.42+sky(reflect(-v,n))*c*1.15+c*.05,me);k+=sky(reflect(-v,n))*f*ao;vec3 h=normalize(sun+v);k+=vec3(1.)*pow(max(dot(n,h),0.),70.)*.55*s;
  k=mix(k,haze,far);k=k*1.05/(1.+k*.42);float a=mir<0.?smoothstep(2.6,0.,W.y)*.9:1.;
  if(mir<0.&&length(W.xz-mid.xz)>rad*.985)discard;o=vec4(pow(k,vec3(1./2.2))*a,a);}`;
 let g=null,prog,u,meshes,disc,fbo,tex,cv=$("yard");
@@ -705,7 +765,7 @@ function setup(){
   fbo=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,tex,0);g.drawBuffers([g.NONE]);g.bindFramebuffer(g.FRAMEBUFFER,null);
   g.enable(g.DEPTH_TEST);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.uniform3fv(u.sun,SUN);g.uniform1f(u.rad,R)}
 function draw(){
-  if(!g||g.isContextLost())return;const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h)return;
+  if(!g||g.isContextLost())return;const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,res);if(!w||!h)return;
   if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
   const box=$("space").getBoundingClientRect(),asp=w/h,t=Math.tan(.24),sx=w/h*t; // the model fits the free space between heading and name
   const dist=Math.max((R-.15)/sx,4.4/(t*box.height/h))*(1-.42*zoom*zoom*(3-2*zoom)),el=.3,mid=2.05,eye=[0,mid+Math.sin(el)*dist,Math.cos(el)*dist],n=.5,f=90;
@@ -713,7 +773,8 @@ function draw(){
   const step=Math.max(R*2+1.2,Math.min(sx*dist*1.55,16));
   g.clearColor(0,0,0,0);g.viewport(0,0,cv.width,cv.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
   const order=PLANTS.map((p,i)=>({p,i,d:gap(i)})).filter(o=>Math.abs(o.d)<1.45).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
-  for(const{p,i,d:q}of order){const x=q*step,z=-Math.abs(q)*4.5,a=spin+i*1.1-.45+q*.9,c=Math.cos(a),s=Math.sin(a),M=new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,x,0,z,1]);
+  for(const{p,i,d:q}of order){const x=q*step,z=-Math.abs(q)*4.5;if(Math.abs(x)-R>sx*(dist-z+R)*1.05)continue; // off screen
+    const a=turn[i]+p.yaw+q*.9,c=Math.cos(a),s=Math.sin(a),M=new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,x,0,z,1]);
     const L=mul(new Float32Array([1/6.6,0,0,0,0,1/6.6,0,0,0,0,-1/15,0,0,0,-1,1]),look([x+SUN[0]*15,1.6+SUN[1]*15,z+SUN[2]*15],[x,1.6,z]));
     g.uniformMatrix4fv(u.M,false,M);g.uniformMatrix4fv(u.S,false,L);g.uniform1f(u.far,Math.min(1,Math.abs(q))*.62);g.uniform1f(u.lock,p.ready?0:1);g.uniform3f(u.mid,x,0,z);g.uniform3fv(u.eye,eye);
     const go=(m,part,mir)=>{g.uniform1f(u.part,part);g.uniform1f(u.mir,mir);g.bindVertexArray(m.v);g.drawArrays(g.TRIANGLES,0,m.n)};
@@ -731,9 +792,10 @@ function text(){names.forEach((e,i)=>{const d=gap(i),a=Math.max(0,1-Math.abs(d)*
   const k=mod(Math.round(pos),N);if(k!==shown){shown=k;dots.forEach((e,i)=>e.setAttribute("aria-current",i===k));$("goIn").textContent="Enter "+PLANTS[k].name}
   $("said").textContent===PLANTS[mod(goal,N)].name||($("said").textContent=PLANTS[mod(goal,N)].name)}
 function tick(now){
-  raf=0;const dt=last?Math.min(.04,(now-last)/1000):.016;last=now;
+  raf=0;if(last&&now-last>45&&res>1&&++slow>24){res-=.5;slow=0} // a slow phone gets a lighter picture
+  const dt=last?Math.min(.04,(now-last)/1000):.016;last=now;
   if(!drag){if(still){pos=goal;vel=0}else for(let i=0;i<4;i++){const h=dt/4;vel+=(150*(goal-pos)-22*vel)*h;pos+=vel*h}if(Math.abs(goal-pos)<.0005&&Math.abs(vel)<.003){pos=goal=mod(goal,N);vel=0}}
-  if(busy)zoom=Math.min(1,zoom+dt/.5);if(!still)spin+=dt*.22;
+  if(busy)zoom=Math.min(1,zoom+dt/.5);if(!still)turn.forEach((t,i)=>{const d=Math.abs(gap(i));turn[i]=d>.75?0:t+dt*.22*Math.max(0,1-d*2)});
   text();draw();if(!view&&!document.hidden&&(!still||drag||pos!==goal))raf=requestAnimationFrame(tick)}
 const wake=()=>{if(!raf&&!view){last=0;raf=requestAnimationFrame(tick)}};
 const by=s=>{if(!busy){goal=Math.round(goal)+s;wake()}},to=i=>{if(busy)return;const d=mod(i-goal+N/2,N)-N/2;goal+=Math.round(d);wake()};
