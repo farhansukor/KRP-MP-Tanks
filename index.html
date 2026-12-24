@@ -699,14 +699,19 @@ function tick(now){run=0;
   const dt=last?Math.min(.06,(now-last)/1000):0;if(dt>=.055&&res>1&&++slow>25){res=Math.max(1,res-.5);slow=0;place()}last=now;
   if(S.spin){theta+=dt*.32;clk+=dt}
   let mv=false;for(const t of tiles){const d=t.to-t.h;if(Math.abs(d)>.002){t.h=still?t.to:t.h+d*Math.min(1,dt*3.2+.001);mv=true}else t.h=t.to}
-  if(on&&(S.spin||mv||!dt)){draw();if(S.spin)flag()}
+  if(on&&(S.spin||mv||!dt)){draw();if(S.spin){wind+=dt||0;flag()}}
   if(on&&(S.spin||mv))run=requestAnimationFrame(tick)}
 
 /* company flag in the header */
-function flag(){const fw=54,fh=fw*LOGO.ar,am=fh*.08,kk=Math.PI*2.1,w=clk*4.5,n=v=>v.toFixed(2),wv=(x,y)=>{const q=x/fw;return[x+5,y+7+am*q*Math.sin(kk*q-w)]};
+function flag(clk=wind){const fw=54,fh=fw*LOGO.ar,am=fh*.08,kk=Math.PI*2.1,w=clk*4.5,n=v=>v.toFixed(2),wv=(x,y)=>{const q=x/fw;return[x+5,y+7+am*q*Math.sin(kk*q-w)]};
   const sub=ls=>ls.map(([st,sg])=>{const pt=(g,i)=>wv(g[i]*fw,g[i+1]*fh).map(n).join(" ");return"M"+pt(st,0)+sg.map(g=>g.length===2?"L"+pt(g,0):`C${pt(g,0)} ${pt(g,2)} ${pt(g,4)}`).join("")+"Z"}).join("");
   const p=[];for(let i=0;i<=24;i++)p.push([fw*i/24,0]);for(let i=24;i>=0;i--)p.push([fw*i/24,fh]);
   $("flag").innerHTML=`<path d="M4 4V46" stroke="#c9d2ea" stroke-width="2" stroke-linecap="round"/><path d="M${p.map(a=>wv(...a).map(n).join(" ")).join("L")}Z" fill="#213675" stroke="#ffffff55" stroke-width=".7"/><path d="${sub(LOGO.w)}" fill="#fff" fill-rule="evenodd"/><path d="${sub(LOGO.r)}" fill="#e91d27"/>`;document.querySelectorAll(".fl").forEach(e=>e.innerHTML=$("flag").innerHTML)}
+// the plant page has no turning tanks to move the flag, so there it flies on its own
+let wind=0,flying=0,gust=0;
+function fly(t){flying=0;if(still||document.hidden||$("choose").hidden&&$("dev").hidden)return;const d=gust?t-gust:0;if(!gust||d>30){wind+=Math.min(d,100)/1000;gust=t;flag()}flying=requestAnimationFrame(fly)}
+const lift=()=>{if(!flying){gust=0;flying=requestAnimationFrame(fly)}};
+new MutationObserver(lift).observe($("choose"),{attributes:true,attributeFilter:["hidden"]});new MutationObserver(lift).observe($("dev"),{attributes:true,attributeFilter:["hidden"]});document.addEventListener("visibilitychange",lift);
 $("flag").setAttribute("viewBox","0 0 64 46");
 const spinUi=()=>{$("spin").setAttribute("aria-label",S.spin?"Pause the turning tanks":"Turn the tanks");$("spin").innerHTML=S.spin?'<svg viewBox="0 0 18 18"><path d="M5 3h3v12H5zM10 3h3v12h-3z"/></svg>':'<svg viewBox="0 0 18 18"><path d="M5 2.500v13l11-6.500z"/></svg>'};
 $("spin").addEventListener("click",()=>{S.spin=!S.spin;spinUi();save();kick()});
@@ -718,7 +723,7 @@ const start=d=>{
   if(o?.spin!=null)S.spin=o.spin&&!still;
   if(o?.stock?.lv&&!/^Showing the sample/.test(o.stock.note||""))S.stock={...blankStock(),...o.stock,note:/^(Slip read|Levels cleared)/.test(o.stock.note||"")?"":o.stock.note||""};
   else S.stock=FIRST();
-  initGL();render();place();spinUi();flag();ro.observe($("farm"));io.observe($("farm"));
+  initGL();render();place();spinUi();flag();lift();ro.observe($("farm"));io.observe($("farm"));
   window.claude?.use?.("sample").then(x=>{sample=x;$("again").hidden=!photo},()=>{})};
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 const hot=window.claude?.hot;hot?.snapshot(()=>S);
