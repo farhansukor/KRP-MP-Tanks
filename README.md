@@ -8,4 +8,4 @@ It is one file, `index.html`, with no build step, served with GitHub Pages.
 2. Tanks marked **Check** were hard to read. Tap one to see the handwriting and correct the level.
 3. Tap **Copy report** and paste the dated summary into a chat.
 
-A bitumen level written without its point is understood (45 = 4.5 ft). Bitumen uses a density of 1.00 t/m³ to match the paper table. Volumes assume a level tank with flat ends.
+A bitumen level written without its point is understood (45 = 4.5 ft). Every amount is copied from the plant's own conversion tables: bitumen at every 1/4 ft up to 8 ft, LFO and diesel at every 1 cm. A level with no line in the table is marked for checking instead of being estimated.
