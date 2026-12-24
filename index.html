@@ -324,7 +324,8 @@ const today=()=>{const d=new Date();return[d.getFullYear(),String(d.getMonth()+1
 const blankStock=()=>({date:today(),tag:"MP",lv:{},wr:{},img:{},unsure:[],note:""});
 const FIRST=blankStock;
 const S={spin:!still,stock:null};
-const save=()=>{try{localStorage.setItem("tankTool",JSON.stringify(S))}catch(e){}};
+// Only the turning-tanks choice is remembered. Stock levels are never stored, so every visit starts at zero.
+const save=()=>{try{localStorage.setItem("tankTool",JSON.stringify({spin:S.spin}))}catch(e){}};
 const f=(v,d)=>v.toLocaleString("en-GB",{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const conv=(k,raw=S.stock.lv[k])=>{ // one level through the formula
@@ -559,12 +560,13 @@ addEventListener("scroll",()=>{if(!run&&on)draw()},{passive:true});
 const ro=new ResizeObserver(place),io=new IntersectionObserver(e=>{on=e.at(-1).isIntersecting;if(on)kick()});
 
 const start=d=>{
-  let o=null;try{o=JSON.parse(localStorage.getItem("tankTool")||"null")}catch(e){}if(d?.stock)o=d;
+  let o=null;try{o=JSON.parse(localStorage.getItem("tankTool")||"null")}catch(e){}if(o)delete o.stock;if(d?.stock)o=d;
   if(o?.spin!=null)S.spin=o.spin&&!still;
   if(o?.stock?.lv&&!/^Showing the sample/.test(o.stock.note||""))S.stock={...blankStock(),...o.stock,note:/^(Slip read|Levels cleared)/.test(o.stock.note||"")?"":o.stock.note||""};
   else S.stock=FIRST();
   initGL();render();place();spinUi();flag();ro.observe($("farm"));io.observe($("farm"));
   window.claude?.use?.("sample").then(x=>{sample=x;$("again").hidden=!photo},()=>{})};
+addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 const hot=window.claude?.hot;hot?.snapshot(()=>S);
 hot?.ready?hot.ready(start):start(hot?.data);
 }
