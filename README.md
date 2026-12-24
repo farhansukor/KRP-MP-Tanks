@@ -4,6 +4,8 @@ Daily stock report for 13 horizontal tanks: 6 bitumen (tonnes), 5 LFO and 2 dies
 
 It is one file, `index.html`, with no build step, served with GitHub Pages.
 
+The site opens on a plant picker: swipe between Kajang MP, Rawang and LCCT. Kajang MP opens the calculator; the other two are under development.
+
 1. Tap **Scan stock slip** and take or choose a photo of the printed slip. A small digit reader inside the page reads the levels on the device; the photo is not sent anywhere.
 2. Tanks marked **Check** were hard to read. Tap one to see the handwriting and correct the level.
 3. Tap **Copy report** and paste the dated summary into a chat.
