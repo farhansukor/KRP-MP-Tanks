@@ -1,13 +1,22 @@
 # Horizontal Tank Converter
 
-Daily stock report for 13 horizontal tanks: 6 bitumen (tonnes), 5 LFO and 2 diesel (litres).
+Daily stock report for horizontal tanks, in tonnes (bitumen) and litres (LFO, diesel). Kajang MP has 13 tanks: 6 bitumen, 5 LFO and 2 diesel. Rawang has 6: 3 bitumen, 2 LFO and 1 diesel.
 
 It is one file, `index.html`, with no build step, served with GitHub Pages.
 
-The site opens on a plant picker: swipe between Kajang MP, Rawang and LCCT. Kajang MP opens the calculator; the other two are under development.
+The site opens on a plant picker: swipe between Kajang MP, Rawang and LCCT. Kajang MP and Rawang open their calculators; LCCT is under development.
+
+## Kajang MP
 
 1. Tap **Scan stock slip** and take or choose a photo of the printed slip. A small digit reader inside the page reads the levels on the device; the photo is not sent anywhere.
 2. Tanks marked **Check** were hard to read. Tap one to see the handwriting and correct the level.
 3. Tap **Copy report** and paste the dated summary into a chat.
 
 A bitumen level written without its point is understood (45 = 4.5 ft). Every amount is copied from the plant's own conversion tables: bitumen at every 1/4 ft up to 8 ft, LFO and diesel at every 1 cm. A level with no line in the table is marked for checking instead of being estimated.
+
+## Rawang
+
+1. Copy the worker's WhatsApp message (`B1-114`, `R1-224`, `D-152`), tap **Paste message** and check the preview.
+2. Tap **Fill the tanks**, then **Copy report**.
+
+B is bitumen, R is LFO and D is diesel, all in cm. Bitumen is measured from the top hatch down to the surface, so 0 is a full tank. LFO and diesel are the wet part of the stick. Anything beside a tank that is not understood leaves that tank blank and marked **Check**; a level is never guessed.
