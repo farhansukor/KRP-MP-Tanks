@@ -371,7 +371,7 @@ table:{
 "Diesel 2":[9,24.6,44.8,68.6,95.6,125.3,157.6,192.2,229,267.8,308.5,351,395.2,441,488.4,537.3,587.6,639.4,692.4,746.8,802.4,859.2,917.2,976.3,1036.6,1097.9,1160.2,1223.6,1288,1353.3,1419.6,1486.8,1554.8,1623.8,1693.6,1764.2,1835.7,1907.9,1980.9,2054.7,2129.2,2204.4,2280.4,2357,2434.4,2512.4,2591,2670.3,2750.2,2830.7,2911.7,2993.4,3075.7,3158.5,3241.8,3325.7,3410.1,3495.1,3580.5,3666.4,3752.8,3839.6,3927,4014.7,4102.9,4191.5,4280.6,4370,4459.9,4550.1,4640.8,4731.8,4823.1,4914.8,5006.9,5099.3,5192,5285,5378.3,5472,5565.9,5660.1,5754.6,5849.4,5944.4,6039.7,6135.2,6231,6327,6423.2,6519.6,6616.3,6713.1,6810.1,6907.3,7004.7,7102.3,7200,7297.8,7395.9,7494,7592.3,7690.7,7789.3,7887.9,7986.7,8085.5,8184.4,8283.5,8382.6,8481.7,8581,8680.2,8779.6,8879,8978.4,9077.8,9177.3,9276.7,9376.2,9475.7,9575.2,9674.6,9774.1,9873.5,9972.8,10072.2,10171.5,10270.7,10369.9,10469,10568,10666.9,10765.8,10864.5,10963.2,11061.7,11160.1,11258.4,11356.6,11454.6,11552.4,11650.2,11747.7,11845.1,11942.3,12039.3,12136.2,12232.8,12329.2,12425.4,12521.4,12617.2,12712.7,12808,12903,12997.8,13092.3,13186.5,13280.4,13374.1,13467.4,13560.5,13653.2,13745.6,13837.6,13929.3,14020.7,14111.7,14202.3,14292.5,14382.4,14471.8,14560.9,14649.5,14737.7,14825.5,14912.8,14999.6,15086,15171.9,15257.4,15342.3,15426.7,15510.6,15593.9,15676.7,15759,15840.7,15921.8,16002.3,16082.2,16161.4,16240.1,16318.1,16395.4,16472,16548,16623.2,16697.7,16771.5,16844.5,16916.8,16988.2,17058.8,17128.6,17197.6,17265.7,17332.9,17399.1,17464.4,17528.8,17592.2,17654.5,17715.8,17776.1,17835.2,17893.2,17950,18005.6,18060,18113,18164.8,18215.1,18264,18311.4,18357.3,18401.5,18443.9,18484.6,18523.4,18560.2,18594.8,18627.1,18656.9,18683.8,18707.7,18727.8,18743.4,18752]}},
 rawang:{tag:"Rawang",slip:false, // no slip here: workers send the levels as a WhatsApp message, which is pasted in
 top:{Bitumen:true,LFO:false,Diesel:false}, // true: the level is the empty space from the top hatch down to the surface
-less:{Bitumen:0,LFO:0,Diesel:0}, // taken off every amount; Farhan: nothing comes off, the "-5mt" on the board sheet is ignored
+less:{Bitumen:5,LFO:0,Diesel:0}, // taken off every amount, in the unit of the table; nothing left is NIL (Farhan, the "-5mt" on the board sheet)
 specs:{...sizes("Bitumen",Array(3).fill([2.9,9.45])),...sizes("LFO",Array(2).fill([2.85,4.8])),...sizes("Diesel",[[2.85,4.8]])},
 table:{"Bitumen 1":RB,"Bitumen 2":RB,"Bitumen 3":RB,"LFO 1":RF,"LFO 2":RF,"Diesel 1":RF}}};
 let site="kajang",{specs:SPECS,table:TABLE}=SITES.kajang,NAMES=Object.keys(SPECS);
@@ -391,7 +391,7 @@ const conv=(k,raw=S.stock.lv[k])=>{ // one level looked up in the table; a level
   const v=Number(t),n=v/STEP(k);
   const L=TABLE[k].length;if(!(v>=0)||n>L||!Number.isInteger(n))return{bad:true,h:0};
   const i=fromTop(k)&&n?L-n:n; // workers send 0 for an empty tank, also where they measure from the top (Farhan); a full tank is a small number, never 0
-  return{h:i*STEP(k)*(inFt(k)?FT:.01),v,o:i?Math.max(0,TABLE[k][i-1]-(SITES[site].less?.[SPECS[k].p]||0)):0}};
+  return{h:i*STEP(k)*(inFt(k)?FT:.01),v,o:i?Math.max(0,Math.round((TABLE[k][i-1]-(SITES[site].less?.[SPECS[k].p]||0))*100)/100):0}};
 const amount=(k,c)=>c.bad?"Not in table":c.blank?"–":!c.o?"NIL":isB(k)?f(c.o,2)+" MT":f(c.o,1)+" L";
 const flagged=()=>NAMES.filter(k=>S.stock.unsure.includes(k)||conv(k).bad);
 
@@ -425,7 +425,7 @@ function render(){
   $("list").innerHTML=NAMES.map(k=>{const c=conv(k),u=pic(k);return `<button type="button" data-k="${k}" class="${q.includes(k)?"chk":""}"><span>${k}</span><i class="${u?"":"no"}" ${u?`style="--m:url(${u})"`:""}></i><span>${c.blank?"–":esc(st.lv[k])+" "+unit(k)}</span><b>${amount(k,c)}</b><svg viewBox="0 0 9 14" aria-hidden="true"><path d="m1.500 1.500 5.500 5.500-5.500 5.500"/></svg></button>`}).join("");
   const off=NAMES.filter(k=>{const c=conv(k);return st.wr[k]!=null&&c.o!=null&&Math.abs(st.wr[k]-c.o)>(isB(k)?.15:10)});
   $("off").hidden=!off.length;$("off").textContent=off.length?"The operator wrote a different figure for "+off.map(k=>`${k} (${f(st.wr[k],isB(k)?2:1)}, table ${f(conv(k).o,isB(k)?2:1)})`).join(", ")+". The report uses the table figure.":"";
-  $("how").textContent="Bitumen in tonnes"+(SITES[site].feet?" at density 1.00":"")+", LFO and diesel in litres."+(NAMES.some(fromTop)?" Bitumen is measured from the top hatch down to the surface, and 0 means empty; LFO and diesel by the wet part of the stick.":"")+" ";$("sum").textContent=reportText();$("clr").hidden=!any;
+  $("how").textContent="Bitumen in tonnes"+(SITES[site].feet?" at density 1.00":"")+", LFO and diesel in litres."+(NAMES.some(fromTop)?" Bitumen is measured from the top hatch down to the surface, and 0 means empty; LFO and diesel by the wet part of the stick.":"")+(SITES[site].less?.Bitumen?` ${SITES[site].less.Bitumen} MT is taken off every bitumen tank.`:"")+" ";$("sum").textContent=reportText();$("clr").hidden=!any;
   kick();save()}
 
 /* ---------- correcting one level ---------- */

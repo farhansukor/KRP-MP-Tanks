@@ -19,4 +19,4 @@ A bitumen level written without its point is understood (45 = 4.5 ft). Every amo
 1. Copy the worker's WhatsApp message (`B1-114`, `R1-224`, `D-152`), tap **Paste message** and check the preview.
 2. Tap **Fill the tanks**, then **Copy report**.
 
-B is bitumen, R is LFO and D is diesel, all in cm. Bitumen is measured from the top hatch down to the surface, so a small number is a nearly full tank; 0 means the tank is empty. LFO and diesel are the wet part of the stick. Anything beside a tank that is not understood leaves that tank blank and marked **Check**; a level is never guessed.
+B is bitumen, R is LFO and D is diesel, all in cm. Bitumen is measured from the top hatch down to the surface, so a small number is a nearly full tank; 0 means the tank is empty. 5 MT is taken off every bitumen amount, and nothing left is NIL. LFO and diesel are the wet part of the stick. Anything beside a tank that is not understood leaves that tank blank and marked **Check**; a level is never guessed.
