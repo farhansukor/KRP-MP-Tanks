@@ -390,7 +390,7 @@ const conv=(k,raw=S.stock.lv[k])=>{ // one level looked up in the table; a level
   const t=String(raw??"").trim();if(t==="")return{blank:true,h:0};
   const v=Number(t),n=v/STEP(k);
   const L=TABLE[k].length;if(!(v>=0)||n>L||!Number.isInteger(n))return{bad:true,h:0};
-  const i=fromTop(k)?L-n:n; // from the top, 0 is a full tank (Farhan)
+  const i=fromTop(k)&&n?L-n:n; // workers send 0 for an empty tank, also where they measure from the top (Farhan); a full tank is a small number, never 0
   return{h:i*STEP(k)*(inFt(k)?FT:.01),v,o:i?Math.max(0,TABLE[k][i-1]-(SITES[site].less?.[SPECS[k].p]||0)):0}};
 const amount=(k,c)=>c.bad?"Not in table":c.blank?"–":!c.o?"NIL":isB(k)?f(c.o,2)+" MT":f(c.o,1)+" L";
 const flagged=()=>NAMES.filter(k=>S.stock.unsure.includes(k)||conv(k).bad);
@@ -420,19 +420,19 @@ function render(){
   $("sDate").value=st.date||"";if($("sTag").value!==st.tag)$("sTag").value=st.tag;
   for(const [id,p,u,n] of [["tB","Bitumen","MT",2],["tL","LFO","L",1],["tD","Diesel","L",1]])$(id).textContent=f(NAMES.filter(k=>SPECS[k].p===p).reduce((a,k)=>a+(conv(k).o||0),0),n)+" "+u;
   for(const t of tiles){const c=conv(t.k);t.to=c.h;t.el.classList.toggle("chk",q.includes(t.k));
-    t.el.children[1].textContent=amount(t.k,c);t.el.children[2].textContent=short(t.k)+(c.blank||c.bad?"":` · ${c.v} ${unit(t.k)}`)+(SITES[site].top?fromTop(t.k)?"\nfrom top hatch":"\nfuel depth":"");
+    t.el.children[1].textContent=amount(t.k,c);t.el.children[2].textContent=short(t.k)+(c.blank||c.bad?"":` · ${c.v} ${unit(t.k)}`)+(SITES[site].top?!c.blank&&c.v===0?"\nempty":fromTop(t.k)?"\nfrom top hatch":"\nfuel depth":"");
     t.el.setAttribute("aria-label",`${t.k}, ${amount(t.k,c)}. Correct the level`)}
   $("list").innerHTML=NAMES.map(k=>{const c=conv(k),u=pic(k);return `<button type="button" data-k="${k}" class="${q.includes(k)?"chk":""}"><span>${k}</span><i class="${u?"":"no"}" ${u?`style="--m:url(${u})"`:""}></i><span>${c.blank?"–":esc(st.lv[k])+" "+unit(k)}</span><b>${amount(k,c)}</b><svg viewBox="0 0 9 14" aria-hidden="true"><path d="m1.500 1.500 5.500 5.500-5.500 5.500"/></svg></button>`}).join("");
   const off=NAMES.filter(k=>{const c=conv(k);return st.wr[k]!=null&&c.o!=null&&Math.abs(st.wr[k]-c.o)>(isB(k)?.15:10)});
   $("off").hidden=!off.length;$("off").textContent=off.length?"The operator wrote a different figure for "+off.map(k=>`${k} (${f(st.wr[k],isB(k)?2:1)}, table ${f(conv(k).o,isB(k)?2:1)})`).join(", ")+". The report uses the table figure.":"";
-  $("how").textContent="Bitumen in tonnes"+(SITES[site].feet?" at density 1.00":"")+", LFO and diesel in litres."+(NAMES.some(fromTop)?" Bitumen is measured from the top hatch down to the surface; LFO and diesel by the wet part of the stick.":"")+" ";$("sum").textContent=reportText();$("clr").hidden=!any;
+  $("how").textContent="Bitumen in tonnes"+(SITES[site].feet?" at density 1.00":"")+", LFO and diesel in litres."+(NAMES.some(fromTop)?" Bitumen is measured from the top hatch down to the surface, and 0 means empty; LFO and diesel by the wet part of the stick.":"")+" ";$("sum").textContent=reportText();$("clr").hidden=!any;
   kick();save()}
 
 /* ---------- correcting one level ---------- */
 let cur=null;
 function shOut(){const c=conv(cur,$("shLv").value);$("shOut").textContent=c.bad?(Number($("shLv").value)>TOP(cur)?`The table stops at ${TOP(cur)} ${unit(cur)}`:`The table goes in steps of ${STEP(cur)} ${unit(cur)}`):c.blank?"No level":amount(cur,c);$("shOk").disabled=!!c.bad}
 function openTank(k){cur=k;const u=pic(k);$("shName").textContent=k;$("shPic").hidden=!u;if(u)$("shPic").firstElementChild.style.setProperty("--m",`url(${u})`);
-  $("shLab").textContent=fromTop(k)?"From the top hatch to the surface, in centimetres":inFt(k)?"Level in feet":SITES[site].top?"Fuel depth (wet part of the stick), in centimetres":"Level in centimetres";$("shLv").value=S.stock.lv[k]??"";$("shOk").textContent=flagged().some(x=>x!==k)&&flagged().includes(k)?"Confirm, next":"Confirm";shOut();if(!$("sheet").open)$("sheet").showModal()}
+  $("shLab").textContent=fromTop(k)?"From the top hatch to the surface, in centimetres. 0 means empty":inFt(k)?"Level in feet":SITES[site].top?"Fuel depth (wet part of the stick), in centimetres":"Level in centimetres";$("shLv").value=S.stock.lv[k]??"";$("shOk").textContent=flagged().some(x=>x!==k)&&flagged().includes(k)?"Confirm, next":"Confirm";shOut();if(!$("sheet").open)$("sheet").showModal()}
 const bump=s=>{const st=STEP(cur),max=TOP(cur),v=Number($("shLv").value)||0;$("shLv").value=Math.max(0,Math.min(max,Math.round(v/st+s)*st));shOut()};
 $("up").addEventListener("click",()=>bump(1));$("dn").addEventListener("click",()=>bump(-1));$("shLv").addEventListener("input",shOut);$("shNo").addEventListener("click",()=>$("sheet").close());
 $("sheet").addEventListener("submit",e=>{e.preventDefault();const was=flagged().includes(cur);S.stock.lv[cur]=$("shLv").value.trim();S.stock.unsure=S.stock.unsure.filter(x=>x!==cur);S.stock.note="";render();const n=flagged()[0];if(was&&n)openTank(n);else $("sheet").close()});
@@ -563,7 +563,7 @@ function readMsg(text){
   for(const k in got)if(why[k]==null)lv[k]=[...got[k]][0].replace(",",".")
   return{lv,why,odd,n:Object.keys(lv).length}}
 function msgOut(){const t=$("mgIn").value,a=readMsg(t),any=a.n||Object.keys(a.why).length;$("mgOk").disabled=!a.n;
-  $("mgOut").innerHTML=!t.trim()?"":!any?"<p>No tank levels found. Each line should look like B1-114.</p>":`<ul>${NAMES.map(k=>{const v=a.lv[k],c=conv(k,v);return `<li class="${c.bad||a.why[k]!=null?"bad":v==null?"none":""}"><span>${code(k)}</span><span>${v!=null?esc(v)+" cm"+(fromTop(k)&&c.v===0?", full":""):a.why[k]!=null?esc(a.why[k]):"Not in the message"}</span><b>${v!=null?amount(k,c):a.why[k]!=null?"Not clear":"–"}</b></li>`}).join("")}</ul>${Object.keys(a.why).length?"<p>Levels that are not clear stay blank. Correct the message above, or tap the tank afterwards.</p>":""}${a.odd.length?`<p>Not used: ${esc(a.odd.slice(0,4).join(" / ").slice(0,120))}</p>`:""}`}
+  $("mgOut").innerHTML=!t.trim()?"":!any?"<p>No tank levels found. Each line should look like B1-114.</p>":`<ul>${NAMES.map(k=>{const v=a.lv[k],c=conv(k,v);return `<li class="${c.bad||a.why[k]!=null?"bad":v==null?"none":""}"><span>${code(k)}</span><span>${v!=null?esc(v)+" cm"+(c.v===0?", empty":""):a.why[k]!=null?esc(a.why[k]):"Not in the message"}</span><b>${v!=null?amount(k,c):a.why[k]!=null?"Not clear":"–"}</b></li>`}).join("")}</ul>${Object.keys(a.why).length?"<p>Levels that are not clear stay blank. Correct the message above, or tap the tank afterwards.</p>":""}${a.odd.length?`<p>Not used: ${esc(a.odd.slice(0,4).join(" / ").slice(0,120))}</p>`:""}`}
 async function openMsg(text){$("mgIn").value=text||"";msgOut();if(!$("msgDlg").open)$("msgDlg").showModal();if(text)return;
   try{const t=await navigator.clipboard.readText();if($("msgDlg").open&&!$("mgIn").value&&readMsg(t).n){$("mgIn").value=t;msgOut();return}}catch(e){}
   if($("msgDlg").open&&!$("mgIn").value)$("mgIn").focus()}
